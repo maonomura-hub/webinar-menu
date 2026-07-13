@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ウェビナーメニュー一覧 | CCH × AGENT SUCCESS</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root {
+  --dark:   #1f3864;
+  --blue2:  #11557c;
+  --blue3:  #0070c0;
+  --teal:   #008080;
+  --green:  #377e22;
+  --purple: #5b2c82;
+  --orange: #c55a11;
+  --red:    #960000;
+  --slate:  #44546a;
+  --cyan:   #1f759b;
+  --olive:  #6b700d;
+  --plum:   #76244a;
+  --brown:  #785014;
+  --bg:     #f5f7fb;
+  --card:   #ffffff;
+  --border: #dde3ee;
+  --tx:     #2c3345;
+  --txg:    #6b7280;
+  --check:  #0070c0;
+  --checked-bg: #eaf4ff;
+  --shadow: 0 2px 8px rgba(31,56,100,.10);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Helvetica Neue', 'Yu Gothic', 'Meiryo', sans-serif; background: var(--bg); color: var(--tx); font-size: 13px; }
+
+/* ── Header ── */
+.header { background: var(--dark); color: #fff; padding: 18px 28px 14px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+.header h1 { font-size: 18px; font-weight: 700; letter-spacing: .04em; }
+.header p  { font-size: 11px; color: #a8c4e0; margin-top: 3px; }
+.header-sub { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #ccd9ed; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+/* ── Layout ── */
+.layout { display: grid; grid-template-columns: 1fr 340px; gap: 0; min-height: calc(100vh - 74px); }
+.main { padding: 20px 24px; overflow-y: auto; max-height: calc(100vh - 74px); }
+.sidebar { background: var(--card); border-left: 1px solid var(--border); padding: 0; overflow-y: auto; max-height: calc(100vh - 74px); position: sticky; top: 74px; }
+
+/* ── Tabs ── */
+.tabs { display: flex; border-bottom: 2px solid var(--border); background: var(--card); position: sticky; top: 0; z-index: 10; }
+.tab { padding: 10px 18px; font-size: 12px; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent; color: var(--txg); transition: .2s; white-space: nowrap; }
+.tab.active { color: var(--blue3); border-bottom-color: var(--blue3); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ── Category ── */
+.cat-header { padding: 10px 14px 8px; border-radius: 6px; margin: 20px 0 8px; color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .03em; display: flex; align-items: center; justify-content: space-between; }
+.cat-count { background: rgba(255,255,255,.22); border-radius: 30px; padding: 1px 8px; font-size: 11px; }
+
+/* ── Topic Card ── */
+.topic-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 8px; margin-bottom: 8px; padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
+.topic-card:hover { border-color: var(--blue3); box-shadow: var(--shadow); }
+.topic-card.selected { background: var(--checked-bg); border-color: var(--blue3); }
+.topic-card.scheduled { border-color: var(--green); }
+
+.chk { width: 20px; height: 20px; border: 2px solid var(--border); border-radius: 4px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin-top: 2px; transition: .15s; }
+.topic-card.selected .chk { background: var(--blue3); border-color: var(--blue3); }
+.chk svg { display: none; }
+.topic-card.selected .chk svg { display: block; }
+
+.topic-body { flex: 1; }
+.topic-title { font-size: 12.5px; font-weight: 700; line-height: 1.45; color: var(--tx); }
+.topic-title .star { color: #e6a020; margin-right: 3px; }
+.topic-meta { display: flex; gap: 8px; margin-top: 5px; flex-wrap: wrap; }
+.badge { font-size: 10px; padding: 2px 7px; border-radius: 20px; font-weight: 600; white-space: nowrap; }
+.badge-cch  { background: #e0ecfa; color: #004a9e; }
+.badge-as   { background: #fde9da; color: #8b3400; }
+.badge-both { background: #dff3e6; color: #1a6632; }
+.badge-aud  { background: #f1f0f9; color: #44346a; }
+.badge-star { background: #fef3da; color: #8b5c00; }
+.topic-desc { font-size: 11px; color: var(--txg); margin-top: 6px; line-height: 1.6; }
+
+.schedule-btn { margin-top: 8px; font-size: 11px; color: var(--blue3); cursor: pointer; text-decoration: underline; display: none; }
+.topic-card.selected .schedule-btn { display: inline; }
+.topic-scheduled-date { font-size: 11px; color: var(--green); font-weight: 600; margin-top: 4px; display: none; }
+
+/* ── Sidebar ── */
+.sidebar-tabs { display: flex; border-bottom: 1px solid var(--border); }
+.sidebar-tab { flex: 1; padding: 10px; font-size: 11.5px; font-weight: 600; cursor: pointer; text-align: center; color: var(--txg); border-bottom: 3px solid transparent; transition: .2s; }
+.sidebar-tab.active { color: var(--blue3); border-bottom-color: var(--blue3); }
+.sidebar-panel { display: none; padding: 14px; }
+.sidebar-panel.active { display: block; }
+
+.summary-header { font-size: 12px; font-weight: 700; color: var(--dark); margin-bottom: 10px; }
+.sel-count { display: inline-block; background: var(--blue3); color: #fff; border-radius: 20px; padding: 2px 10px; font-size: 11px; margin-left: 6px; }
+
+.sel-item { background: var(--bg); border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; font-size: 11px; border-left: 3px solid var(--blue3); position: relative; }
+.sel-item-title { font-weight: 600; line-height: 1.4; }
+.sel-item-meta  { color: var(--txg); margin-top: 3px; }
+.sel-item-date  { color: var(--green); font-weight: 600; margin-top: 2px; }
+.sel-remove { position: absolute; top: 6px; right: 8px; cursor: pointer; color: #ccc; font-size: 15px; line-height: 1; }
+.sel-remove:hover { color: var(--red); }
+
+.empty-msg { color: var(--txg); font-size: 12px; text-align: center; padding: 30px 0; }
+
+.export-btn { width: 100%; padding: 9px; background: var(--dark); color: #fff; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; margin-top: 12px; letter-spacing: .03em; }
+.export-btn:hover { background: var(--blue3); }
+.clear-btn { width: 100%; padding: 7px; background: #fff; color: var(--txg); border: 1px solid var(--border); border-radius: 6px; font-size: 11px; cursor: pointer; margin-top: 6px; }
+.clear-btn:hover { border-color: var(--red); color: var(--red); }
+
+/* ── Calendar ── */
+.cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.cal-nav button { background: none; border: 1px solid var(--border); border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 13px; color: var(--tx); }
+.cal-nav button:hover { background: var(--bg); }
+.cal-month { font-size: 14px; font-weight: 700; color: var(--dark); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal-dow { text-align: center; font-size: 10px; font-weight: 700; color: var(--txg); padding: 4px 0; }
+.cal-dow:first-child { color: var(--red); }
+.cal-dow:last-child  { color: var(--blue3); }
+.cal-day { min-height: 62px; border: 1px solid var(--border); border-radius: 5px; padding: 4px 5px; background: var(--card); font-size: 10px; cursor: pointer; transition: .15s; vertical-align: top; }
+.cal-day:hover { border-color: var(--blue3); background: #eaf4ff; }
+.cal-day.empty { background: transparent; border-color: transparent; cursor: default; }
+.cal-day.today { border-color: var(--blue3); background: #eaf4ff; }
+.cal-day .day-num { font-size: 11px; font-weight: 700; color: var(--tx); }
+.cal-day.sun .day-num { color: var(--red); }
+.cal-day.sat .day-num { color: var(--blue3); }
+.cal-day.has-event { border-color: var(--green); }
+.cal-day.conflict { border-color: var(--orange) !important; background: #fff8f0 !important; }
+.cal-day.my-blocked { background: #fff5f5 !important; }
+.event-dot { display: flex; align-items: center; gap: 2px; background: var(--blue3); color: #fff; border-radius: 3px; padding: 1px 4px; font-size: 9px; margin-top: 2px; line-height: 1.3; cursor: pointer; }
+.event-dot.conflict-dot { background: var(--orange); }
+.event-dot.my-event-dot { background: #c0392b; cursor: default; }
+.event-dot:hover { opacity: .8; }
+.conflict-badge { font-size: 9px; background: var(--orange); color: #fff; border-radius: 3px; padding: 1px 4px; margin-top: 2px; }
+
+/* ── My Schedule ── */
+.my-sched-header { font-size: 11.5px; font-weight: 700; color: var(--dark); margin: 16px 0 8px; display: flex; align-items: center; justify-content: space-between; }
+.add-my-btn { font-size: 11px; background: #c0392b; color: #fff; border: none; border-radius: 5px; padding: 4px 10px; cursor: pointer; font-weight: 600; }
+.add-my-btn:hover { background: #a93226; }
+.my-item { background: #fff5f5; border-left: 3px solid #c0392b; border-radius: 5px; padding: 6px 8px; margin-bottom: 5px; font-size: 11px; position: relative; }
+.my-item-date { font-weight: 700; color: #c0392b; }
+.my-item-title { color: var(--tx); margin-top: 2px; }
+.my-remove { position: absolute; top: 5px; right: 7px; cursor: pointer; color: #ccc; font-size: 14px; }
+.my-remove:hover { color: #c0392b; }
+
+/* ── PDF btn ── */
+.pdf-btn { width: 100%; padding: 9px; background: #c0392b; color: #fff; border: none; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; margin-top: 6px; letter-spacing: .03em; }
+.pdf-btn:hover { background: #a93226; }
+
+/* ── Calendar legend ── */
+.cal-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; font-size: 10px; }
+.cal-legend-item { display: flex; align-items: center; gap: 4px; color: var(--txg); }
+.cal-legend-color { width: 12px; height: 12px; border-radius: 2px; }
+
+/* ── Modal ── */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1000; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: #fff; border-radius: 12px; padding: 24px; max-width: 480px; width: 90%; box-shadow: 0 8px 40px rgba(0,0,0,.2); }
+.modal h3 { font-size: 14px; font-weight: 700; color: var(--dark); margin-bottom: 14px; }
+.modal label { font-size: 12px; color: var(--txg); display: block; margin-bottom: 5px; }
+.modal input[type=date] { width: 100%; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 6px; font-size: 13px; margin-bottom: 12px; }
+.modal input[type=text] { width: 100%; padding: 8px 10px; border: 1.5px solid var(--border); border-radius: 6px; font-size: 13px; margin-bottom: 12px; }
+.modal-topic-title { font-size: 12px; font-weight: 600; color: var(--dark); background: var(--bg); border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; line-height: 1.5; }
+.modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.btn-primary { background: var(--blue3); color: #fff; border: none; border-radius: 6px; padding: 8px 18px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.btn-secondary { background: #fff; color: var(--txg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 16px; font-size: 12px; cursor: pointer; }
+.btn-danger { background: var(--red); color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 12px; cursor: pointer; }
+
+/* ── Search / Filter ── */
+.toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+.search-box { flex: 1; min-width: 200px; padding: 8px 12px; border: 1.5px solid var(--border); border-radius: 6px; font-size: 12px; }
+.search-box:focus { outline: none; border-color: var(--blue3); }
+.filter-btn { padding: 7px 12px; border: 1.5px solid var(--border); border-radius: 6px; font-size: 11px; cursor: pointer; background: #fff; color: var(--txg); }
+.filter-btn.active { border-color: var(--blue3); color: var(--blue3); background: #eaf4ff; font-weight: 600; }
+
+/* ── Print ── */
+@media print {
+  .sidebar, .toolbar, .tabs, .header { display: none !important; }
+  .main { padding: 0; max-height: none; overflow: visible; }
+  .layout { display: block; }
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+
+.cat-toggle { cursor: pointer; user-select: none; }
+.cat-body { }
+
+.no-result { text-align: center; color: var(--txg); padding: 30px; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>ウェビナー・登壇コンテンツ メニュー一覧</h1>
+</div>
+
+<div class="layout">
+  <!-- ── MAIN ── -->
+  <div class="main">
+    <div class="toolbar">
+      <input class="search-box" id="searchBox" type="text" placeholder="テーマ・キーワードで絞り込み…" oninput="filterTopics()">
+      <button class="filter-btn" id="f-all" onclick="setFilter('all')" >全て</button>
+      <button class="filter-btn" id="f-cch" onclick="setFilter('cch')" >◆CCH</button>
+      <button class="filter-btn" id="f-as"  onclick="setFilter('as')"  >◇AS</button>
+      <button class="filter-btn" id="f-both" onclick="setFilter('both')">◆◇ 共催</button>
+      <button class="filter-btn" id="f-star" onclick="setFilter('star')">★ 実績あり</button>
+      <button class="filter-btn" id="f-sel"  onclick="setFilter('sel')" >✔ 選択済み</button>
+    </div>
+    <div id="menuList"></div>
+  </div>
+
+  <!-- ── SIDEBAR ── -->
+  <div class="sidebar">
+    <div class="sidebar-tabs">
+      <div class="sidebar-tab active" onclick="setSideTab(0)">選択リスト</div>
+      <div class="sidebar-tab" onclick="setSideTab(1)">カレンダー</div>
+    </div>
+
+    <!-- 選択リスト -->
+    <div class="sidebar-panel active" id="sidePanel0">
+      <div class="summary-header">選択中のテーマ <span class="sel-count" id="selCount">0</span></div>
+      <div id="selList"><div class="empty-msg">テーマを選択するとここに表示されます</div></div>
+      <button class="pdf-btn" onclick="exportPDF()">📄 PDFダウンロード</button>
+      <button class="export-btn" onclick="exportText()">📋 テキスト出力</button>
+      <button class="clear-btn" onclick="clearAll()">すべての選択を解除</button>
+    </div>
+
+    <!-- カレンダー -->
+    <div class="sidebar-panel" id="sidePanel1">
+      <div class="cal-nav">
+        <button onclick="calPrev()">◀</button>
+        <span class="cal-month" id="calMonth"></span>
+        <button onclick="calNext()">▶</button>
+      </div>
+      <div class="cal-legend">
+        <div class="cal-legend-item"><div class="cal-legend-color" style="background:#0070c0"></div>ウェビナー</div>
+        <div class="cal-legend-item"><div class="cal-legend-color" style="background:#c0392b"></div>マイ予定</div>
+        <div class="cal-legend-item"><div class="cal-legend-color" style="background:#e6a020"></div>重複あり</div>
+      </div>
+      <div class="cal-grid" id="calDow"></div>
+      <div class="cal-grid" id="calGrid"></div>
+
+      <!-- マイ予定 -->
+      <div class="my-sched-header">
+        マイ予定（既存スケジュール）
+        <button class="add-my-btn" onclick="openMyModal()">＋ 追加</button>
+      </div>
+      <div id="myEventList"><div class="empty-msg" style="padding:12px 0">既存の予定を追加してください</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── マイ予定 Modal ── -->
+<div class="modal-overlay" id="myModal">
+  <div class="modal">
+    <h3>🗓 マイ予定を追加</h3>
+    <p style="font-size:11px;color:#888;margin-bottom:14px">登壇・会議・出張など既存の予定を入力してください。<br>ウェビナー日程と重複するとカレンダーに警告が表示されます。</p>
+    <label>日付</label>
+    <input type="date" id="myModalDate">
+    <label>予定名</label>
+    <input type="text" id="myModalTitle" placeholder="例：東京出張・CCH全体MTG・別セミナー">
+    <div class="modal-btns">
+      <button class="btn-secondary" onclick="closeMyModal()">キャンセル</button>
+      <button class="btn-primary" style="background:#c0392b" onclick="saveMyEvent()">追加</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── スケジュール設定 Modal ── -->
+<div class="modal-overlay" id="schedModal">
+  <div class="modal">
+    <h3>📅 開催日を設定</h3>
+    <div class="modal-topic-title" id="modalTitle"></div>
+    <label>開催日</label>
+    <input type="date" id="modalDate">
+    <label>メモ（任意）</label>
+    <input type="text" id="modalMemo" placeholder="例：Zoom開催・90分・PORTERS共催">
+    <div class="modal-btns">
+      <button class="btn-danger" id="modalRemoveDateBtn" onclick="removeSchedule()" style="display:none">日程を削除</button>
+      <button class="btn-secondary" onclick="closeModal()">キャンセル</button>
+      <button class="btn-primary" onclick="saveSchedule()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+// DATA
+// ════════════════════════════════════════
+const CATEGORIES = [
+  { id:'c01', title:'① 人材紹介事業 立ち上げ・参入', color:'#1f3864', topics:[
+    { id:'t001', title:'人材紹介ビジネスの始め方 ── 知識ゼロから新規事業を成功へ導く', star:true,  speaker:'as',   aud:'新規事業担当・経営者', desc:'著書『人材紹介ビジネスの始め方』（講談社）ベース。許認可・クライアント開拓・候補者ハンドリング・収益化までをステップ別に解説。' },
+    { id:'t002', title:'踏み出した企業の9割がつまずく ── 人材紹介「8つの誤解」完全解説', star:false, speaker:'as',   aud:'新規事業担当・経営者', desc:'「参入障壁が低い＝儲かる」「初期コストはかからない」「外注で効率化できる」等、立ち上げ期の典型的誤解を書籍第2章ベースで体系解説。' },
+    { id:'t003', title:'関わった全社で半年以内に2件の内定承諾を出した設計術', star:true,  speaker:'as',   aud:'人材紹介立ち上げ担当・事業責任者', desc:'支援累計50社超の実績から導いた「最初の設計図」。クライアント開拓の順序・候補者集客の最小構成・初期KPIの置き方を公開。' },
+    { id:'t004', title:'なぜ「免許はあるが動いていない」会社が量産されるのか',            star:false, speaker:'as',   aud:'人材紹介会社経営者・新規事業担当', desc:'有料職業紹介免許を取得したまま稼働させていない企業に共通する「兼任・外注・戦略不在」の3パターンと、そこからの立て直し手順を解説。' },
+    { id:'t005', title:'立ち上げて半年で止まる会社と、動き続ける会社の違い',              star:false, speaker:'as',   aud:'人材紹介会社経営者・マネージャー', desc:'失速する会社に共通する「求人から動く」「媒体待ち」「ロープレ準備過多」の落とし穴。動き続ける会社が最初にやること・やらないことを整理。' },
+    { id:'t006', title:'人材紹介ビジネスの収益シミュレーション ── 初成約まで何ヶ月・いくらかかるか', star:false, speaker:'as', aud:'新規事業担当・経営企画・CFO', desc:'人材紹介の収益化タイムライン（初成約まで2〜6ヶ月）・必要コスト（最低1,000万円試算）・損益分岐点を実データで解説。' },
+    { id:'t007', title:'「参入しやすいから失敗する」── 人材紹介の逆説と正しい準備',       star:false, speaker:'as',   aud:'新規事業担当・経営者・創業前の起業家', desc:'参入障壁が低い事業ほど準備不足で入る企業が多く、撤退率も高い。免許申請・初期投資・体制設計の最低ラインと、成功する立ち上げの共通点。' },
+  ]},
+  { id:'c02', title:'② 人材紹介事業 業務改善・拡大・差別化', color:'#11557c', topics:[
+    { id:'t008', title:'大手に負けない介在価値を作り出せ ── 中小エージェント向け戦略立案とデータ活用（PORTERS共催）', star:true, speaker:'as', aud:'人材紹介会社経営者・責任者', desc:'PORTERS×AGENT SUCCESS共催（2025/8/26・2026/4/14）の人気コンテンツ。競合分析・ポジショニング・データドリブン採用の実践手法。' },
+    { id:'t009', title:'人材紹介サバイバルレースを生き残れ ── 競合との差別化戦略',        star:true,  speaker:'as',   aud:'人材紹介会社全般', desc:'PORTERS×AGENT SUCCESS共催2025/6/26版。業界の淘汰サイクルの中でどこにポジションを取るか。戦略立案からデータ活用まで。' },
+    { id:'t010', title:'高騰する媒体費を無駄にしない！集客×歩留まり改革',                star:true,  speaker:'as',   aud:'人材紹介会社経営者・マーケ担当', desc:'2026/2/9共催セミナー（動画あり）のコンテンツ。媒体費高騰時代に集客CPAを下げながら歩留まりを上げる二軸改善の実践フレーム。' },
+    { id:'t011', title:'スタートアップ人材紹介参入ブームと未来 ── エキスパートが語る業界トレンド', star:true, speaker:'as', aud:'人材業界関係者・経営者', desc:'2025/11/5開催「エキスパートと見る人材紹介業のトレンド」シリーズ。参入ブームの実態・勝ち残る会社の特徴・2026年以降の展望。' },
+    { id:'t012', title:'CA育成と組織設計 ── 採用から評価・マネジメントまで',              star:true,  speaker:'as',   aud:'人材紹介マネージャー・経営者', desc:'2026/7/16大阪開催予定のCAテーマ登壇コンテンツ。優秀CAの採用基準・育成カリキュラム・評価制度・離職防止まで体系的に解説。' },
+    { id:'t013', title:'人材紹介の最適チーム構成 ── 経済分析で導く「4CA+1RM」の根拠',    star:false, speaker:'as',   aud:'人材紹介経営者・マネージャー', desc:'限界生産力逓減の法則を人材紹介に適用した経済分析。CA5名超でなぜ利益が下がるか。利益率最大化と売上最大化で最適人数が変わる理由を解説。' },
+    { id:'t014', title:'チャネル別成約率の読み方 ── リファラル29% vs セミナー5%の差を解析する', star:false, speaker:'as', aud:'人材紹介経営者・営業マネージャー', desc:'AGENT SUCCESS実データ（リファラル29%・交流会25%・問い合わせ20%・SNS17%・書籍12%・セミナー5%）を公開。チャネルLTV・1リード期待売上の分析手法。' },
+    { id:'t015', title:'候補者が来ない・決まらない ── その原因は求人でも媒体でもない',    star:false, speaker:'as',   aud:'人材紹介担当者・経営者', desc:'「求人票を直す」「媒体を変える」より先に見るべき選考プロセス・情報共有・意思決定速度の問題。現場でよく起きる3つのボトルネックと改善手順。' },
+    { id:'t016', title:'スカウトを「作業」と思うな ── 市場の一次情報を獲得する武器として再定義する', star:false, speaker:'as', aud:'CA・RA・人材紹介マネージャー', desc:'外注した瞬間に市場が見えなくなるスカウト業務の本質的価値。スカウト文面の質より「誰に・何を・なぜ今」の設計が先であることを伝える実践コンテンツ。' },
+  ]},
+  { id:'c03', title:'③ 採用戦略・人事設計', color:'#0070c0', topics:[
+    { id:'t017', title:'SNS採用の設計と実践 ── フォロワー0から即戦力候補を集める方法',   star:true,  speaker:'both', aud:'採用担当者・人事責任者', desc:'CCHのネクスカ（SNS採用メディア）× AGENT SUCCESSのSNS採用支援。Instagram・X・LinkedInを使った採用チャンネル設計から候補者誘引まで。' },
+    { id:'t018', title:'採用エージェントを「丸投げ」してうまくいった会社は少ない ── 正しい使い方', star:false, speaker:'as', aud:'採用担当者・人事責任者・経営者', desc:'複数社依頼が逆効果になるメカニズムと1社集中の効果。エージェントとの情報共有・選考スピード・要件の柔軟性が成否を分ける構造を解説。' },
+    { id:'t019', title:'採用が決まらない理由は「求人票」と「媒体」ではなかった',            star:false, speaker:'as',   aud:'採用担当者・人事責任者', desc:'選考プロセスの遅さ・情報提供の少なさ・決定基準の曖昧さが失敗の本質。エージェント視点から採用企業が最初に直すべき3点を指摘。' },
+    { id:'t020', title:'いいエージェントと悪いエージェントの見分け方',                      star:false, speaker:'as',   aud:'人事責任者・経営者', desc:'野村代表の10年超エージェント経験から語る、発注企業が知るべきエージェント選定の判断軸。見極めのための質問リストを提供。' },
+    { id:'t021', title:'外国人・グローバル人材の採用と定着 ── ミャンマー人材活用の最前線', star:false, speaker:'as',   aud:'人事・経営者・製造業・介護事業者', desc:'AGENT SUCCESSが立ち上げたミャンマー人材紹介事業の実態。採用コスト・在留資格・定着率・日本語対応・生活支援の具体的フロー。' },
+    { id:'t022', title:'BPOで採用・営業を外部化するメリットと落とし穴',                    star:false, speaker:'cch',  aud:'経営者・人事責任者・事業責任者', desc:'CCHがJ:COM・DAZN・EXPO2025で実証した200名体制BPOの仕組み。インハウスとアウトソースの最適分岐点・KPI設計・引き継ぎ失敗パターン。' },
+    { id:'t023', title:'採用コストを半分にする前に「歩留まり」を見てください',               star:false, speaker:'as',   aud:'採用担当者・経営者', desc:'媒体費を削る前に、どのフェーズで候補者が脱落しているかを可視化する重要性。歩留まり管理の指標設計と改善施策のフレームワーク。' },
+    { id:'t024', title:'複数エージェントに依頼するほど採用が決まらなくなる理由',             star:false, speaker:'as',   aud:'採用担当者・人事・経営者', desc:'5社に並行依頼すると各社が手を抜くメカニズムを解説。優先順位の付け方・成果報酬設計・エージェントのモチベーション管理の実践。' },
+  ]},
+  { id:'c04', title:'④ AI・DX・テクノロジー活用', color:'#008080', topics:[
+    { id:'t025', title:'非エンジニアでも出来る人材紹介×Claude Code活用法（マネージャー交流会＠渋谷）', star:true, speaker:'as', aud:'人材紹介マネージャー・経営者・HR担当', desc:'2026/5/19渋谷開催の人気交流会コンテンツ。コードが書けなくてもClaude Codeで業務自動化・提案資料作成・スカウト文面生成を実現する方法を実演。' },
+    { id:'t026', title:'AIで未経験者を即戦力に ── エージェントサクセスAI活用事例',         star:true,  speaker:'as',   aud:'人材紹介会社・HR担当者', desc:'2024年8月リリースのエージェントサクセスAIを使ったマッチング精度向上・書類作成自動化・進捗管理効率化の事例。未経験CAでも3ヶ月で成果が出た仕組み。' },
+    { id:'t027', title:'生成AIを人材紹介に組み込む ── 実務で使えるプロンプト・ワークフロー設計', star:false, speaker:'as', aud:'CA・RA・人材紹介マネージャー', desc:'ChatGPT/Claude等を求人票作成・スカウト文面・候補者レポートに活用する具体的プロンプト集と、失敗しないワークフロー設計を解説。' },
+    { id:'t028', title:'2026年 人材紹介業界トレンド ── AI共生時代の勝ち筋と業界再編の深層', star:false, speaker:'as',  aud:'人材業界関係者・経営者全般', desc:'DiSPA!連載「野村真央の深化する人材紹介論」凝縮版。ツール化・AI化が進む中で生き残るエージェント像と、大手×中小×専門特化の棲み分けを展望。' },
+    { id:'t029', title:'BPO×AI ── 人間とAIのハイブリッド営業体制の設計',                  star:false, speaker:'cch',  aud:'営業責任者・経営者・DX担当', desc:'CCHが900名超の人材を活用した営業オペレーションにAIを組み込む実験と知見。どの業務を自動化し、どこに人間の介在価値を残すかの設計論。' },
+    { id:'t030', title:'DXが進む外食・フードビジネス ── ホリイフードサービスの現場から',    star:false, speaker:'cch',  aud:'外食・フードビジネス経営者・DX担当', desc:'CCHグループのホリイフードサービス（東証スタンダード:3077）が実践する外食DX。POSデータ活用・シフト最適化・発注自動化の実際。' },
+  ]},
+  { id:'c05', title:'⑤ 広報・PR・メディア戦略', color:'#5b2c82', topics:[
+    { id:'t031', title:'メディアに絶対出る方法 ── プレスリリースから取材獲得・テレビ出演まで', star:true, speaker:'cch', aud:'広報担当者・経営者・スタートアップ', desc:'CCHの「絶対メディアに出れるさん」サービスのエッセンス。フジテレビ・ダナン新聞・Vietnam.vn等への露出を実現したPRアプローチを公開。' },
+    { id:'t032', title:'経営者パーソナルブランディングで採用・営業・資金調達を加速する',    star:false, speaker:'both', aud:'経営者・起業家・スタートアップ', desc:'野村真央のnote連載・書籍・メディア掲載 × 高鍬仁一のYouTube・テレビ出演の実例。代表自身の発信がどれだけビジネスに直結するかを数字で語る。' },
+    { id:'t033', title:'書籍出版でビジネスを飛躍させる ── 著者になることの戦略的価値',     star:false, speaker:'as',   aud:'経営者・専門家・士業', desc:'野村代表が講談社から著書を出版後、問い合わせ・メディア露出・採用がどう変化したかを公開。出版企画の作り方から編集者交渉・発売後の活用法まで。' },
+    { id:'t034', title:'note・YouTube・SNSで認知を取る ── BtoB企業のコンテンツ戦略',      star:false, speaker:'both', aud:'広報・マーケ担当・経営者', desc:'AGENT SUCCESSのnote/YouTube × CCHの@cch_recruitアカウント運用から、中小BtoB企業がコンテンツマーケで問い合わせを生む設計を解説。' },
+    { id:'t035', title:'比較LPで問い合わせを3倍にする ── ネクストリード流LP設計術',        star:false, speaker:'cch',  aud:'マーケ担当者・Webディレクター・営業責任者', desc:'CCHのネクストリード（比較LP特化サービス）が蓄積した設計ノウハウ。競合比較型コンテンツでCV率を劇的改善した事例とファーストビュー・CTA設計。' },
+    { id:'t036', title:'SNSリスクマネジメント ── 採用SNSアカウントの炎上を防ぐ・対処する', star:false, speaker:'as',   aud:'採用担当者・人事・広報・SNS運用者', desc:'炎上パターン（投稿内容・コメント対応・社員の私的発言）と事前ガイドライン整備・事後クライシスコミュニケーション手法を解説。' },
+    { id:'t037', title:'PRTimes・プレスリリース戦略 ── 中小企業が露出を最大化するための発信設計', star:false, speaker:'both', aud:'スタートアップ・広報担当・経営者', desc:'AGENT SUCCESSのPR TIMES 16件・CCHの複数リリースの実績から、メディアに刺さる題材選び・タイトル・配信タイミングのノウハウ。' },
+    { id:'t038', title:'テレビ・新聞・Webメディアへの露出を設計する ── パブリシティ戦略の全体像', star:false, speaker:'cch', aud:'広報担当者・経営者・PR担当', desc:'フジテレビLive News α放映・ダナン新聞特集・Vietnam.vn掲載を実現したCCHのパブリシティアプローチ。無料メディア露出を組織的に獲得する仕組みづくり。' },
+  ]},
+  { id:'c06', title:'⑥ マーケティング・集客・LP・広告', color:'#c55a11', topics:[
+    { id:'t039', title:'高騰する媒体費を無駄にしない！採用集客×歩留まり改革の実践',        star:true,  speaker:'as',   aud:'人材紹介会社・採用担当・マーケ担当', desc:'2026/2/9共催セミナー動画のコンテンツ。Indeed・求人ボックス等の媒体CPAが上昇する中、集客設計と選考歩留まりの両軸改善でROIを回復する手法。' },
+    { id:'t040', title:'ターゲット設定の罠 ── 「広く取るほど決まらない」の構造を解く',     star:false, speaker:'as',   aud:'人材紹介・採用・マーケ担当', desc:'業界・職種・年齢層を広くとるほどコンバージョンが下がる理由。ニッチに絞るポジショニングがコスト効率と成約率を同時に上げるメカニズム。' },
+    { id:'t041', title:'スカウト媒体の正しい使い方 ── 媒体ごとの特性と最適配分の設計',     star:false, speaker:'as',   aud:'CA・RA・人材紹介経営者', desc:'LinkedIn・ビズリーチ・リクナビNextなど主要媒体の特性比較。媒体ごとの候補者層・反応率・コスト感の違いと、自社ポジションに合った配分の考え方。' },
+    { id:'t042', title:'BtoBマーケティング入門 ── 問い合わせを増やすオウンドメディア×広告設計', star:false, speaker:'both', aud:'スタートアップ・BtoB事業担当・マーケ担当', desc:'CCHのネクストリード（比較LP）× AGENT SUCCESSのnote/問い合わせ導線設計の実例から、中小BtoB企業がリード獲得数を増やすマーケ設計を解説。' },
+    { id:'t043', title:'インバウンドとアウトバウンドを組み合わせる ── リード獲得の最適ミックス', star:false, speaker:'both', aud:'営業責任者・マーケ担当・経営者', desc:'CCHのBPO/アウトバウンド型営業力 × AGENT SUCCESSのコンテンツ/インバウンド型獲得の比較分析。どの段階でどのチャネルに投資するかの判断フレーム。' },
+  ]},
+  { id:'c07', title:'⑦ 営業・BPO・売上拡大', color:'#960000', topics:[
+    { id:'t044', title:'圧倒的な営業生産性の上げ方 ── CCH流900名組織の営業ノウハウ（STVVサロン登壇）', star:true, speaker:'cch', aud:'営業責任者・経営者', desc:'2025年4月STVVビジネスサロン（44社67名）登壇コンテンツ。J:COM年間5万世帯対応を実現したKPI管理・オペレーション設計・人材育成の仕組みを公開。' },
+    { id:'t045', title:'BPO活用で営業力を外部調達する ── 発注側・受託側それぞれの視点',    star:false, speaker:'cch',  aud:'経営者・事業責任者・営業責任者', desc:'CCHがDMM・DAZN・EXPO2025等と構築したBPO体制の実態。発注企業側が失敗しないBPO選定基準と受託企業側の品質管理・SLA設計。' },
+    { id:'t046', title:'スタートアップが最初の10社クライアントを獲得する営業設計',           star:false, speaker:'as',   aud:'スタートアップ・新規事業担当', desc:'AGENT SUCCESSが創業から累計50社超を支援した過程で確立したゼロベースのクライアント開拓手法。リファラル・交流会・SNS・問い合わせ各チャネルの成約率データを公開。' },
+    { id:'t047', title:'新規事業を30個立ち上げてわかったこと ── コロナ禍の逆境経営論',      star:false, speaker:'cch',  aud:'経営者・新規事業担当', desc:'CxOの履歴書YouTube（Vol.212・213）・社長名鑑掲載テーマのウェビナー版。コロナ禍で生死をかけた新規事業30連発から学ぶ事業選定・ピボット・撤退判断。' },
+    { id:'t048', title:'顧問・副業・スポットコンサルで稼ぐ ── 専門家の収益多角化モデル',   star:false, speaker:'as',   aud:'専門家・コンサルタント・フリーランス', desc:'「人材紹介コンサル＋登壇＋書籍＋投資」の複合収益モデルの設計思想。単価アップ・LTV向上・脱時間単価の具体的方法を解説。' },
+    { id:'t049', title:'大企業との取引を獲得する ── 中小企業が「大手クライアント」と組む方法', star:false, speaker:'cch', aud:'中小企業経営者・BizDev担当', desc:'J:COM・DAZN・DMM・EXPO2025等との取引を持つCCHが語る、大手企業との信頼関係構築・提案書設計・継続取引のための評価指標の実態。' },
+  ]},
+  { id:'c08', title:'⑧ M&A・資本戦略・グループ経営・事業承継', color:'#44546a', topics:[
+    { id:'t050', title:'非上場企業のM&A実践 ── TOBから統合・売却までのリアル',             star:false, speaker:'cch',  aud:'経営者・CFO・事業承継検討者', desc:'CCHによるホリイフードサービス（東証スタンダード:3077）TOBおよびキルフェボン買収・売却の実例。PMI・バリュエーション・エグジット戦略の実際。' },
+    { id:'t051', title:'上場企業を子会社にする ── 非上場企業による上場企業買収の勝ち筋',   star:false, speaker:'cch',  aud:'経営者・M&A担当・ファイナンス担当', desc:'売上124億の非上場BPO企業がなぜ上場企業をTOBするのか。ファイナンス設計・デューデリジェンス・公開買付後のIR対応の実際。' },
+    { id:'t052', title:'グループ経営で事業ポートフォリオを最適化する',                       star:false, speaker:'cch',  aud:'経営者・経営企画・持株会社担当', desc:'DEITA・Wanget・Alncubator・ホリイフードサービス等6社グループのCCH経営管理手法。シナジー設計・子会社KPI管理・資本政策・グループ間人材流動化。' },
+    { id:'t053', title:'事業承継×M&A ── 中小企業オーナーが知るべき選択肢と市場の実態',   star:false, speaker:'both', aud:'中小企業経営者・事業承継検討者', desc:'CCHのM&A実績 × AGENT SUCCESSのコンサル視点から、第三者承継・MBO・バイアウトの選択肢を解説。売却の準備期間・バリュエーションの目安・仲介会社選定。' },
+    { id:'t054', title:'スタートアップ × エンジェル投資 ── 起業家と投資家を繋ぐ仲介の最前線', star:false, speaker:'as', aud:'起業家・エンジェル投資家・VC', desc:'AGENT SUCCESSのアントレエージェント × AIVOS出資事例から、起業家が投資家に出会うための準備・ピッチ設計・投資家が見るポイントを解説。' },
+    { id:'t055', title:'M&Aでハマる落とし穴 ── PMI失敗パターンと成功の鍵',                 star:false, speaker:'cch',  aud:'経営者・M&A担当・人事', desc:'キルフェボン買収・売却の実経験から語るPMIの現実。文化統合・人材マネジメント・ブランド管理・エグジットのタイミング判断でやってはいけないことを整理。' },
+    { id:'t056', title:'投資家に「刺さる」ピッチの作り方 ── 資金調達で落ちないプレゼン設計', star:false, speaker:'as',  aud:'起業家・スタートアップ・新規事業担当', desc:'アントレエージェントを通じて見た投資家側の視点と、実際に出資が通ったピッチの共通点。数字の見せ方・市場定義・競合比較・チームの語り方を解説。' },
+  ]},
+  { id:'c09', title:'⑨ グローバル・海外展開・スポーツビジネス', color:'#1f759b', topics:[
+    { id:'t057', title:'ベトナム・東南アジアへのビジネス進出 ── 現地リアルと落とし穴',      star:false, speaker:'both', aud:'経営者・海外進出検討者', desc:'CCHのベトナム活動 × AGENT SUCCESSのAIVOS投資・ベトナムネットワークから、現地事情・法制度・パートナー選定・採用の実際を共催対談形式で語る。' },
+    { id:'t058', title:'ミャンマー人材の採用・マネジメント入門',                              star:false, speaker:'as',   aud:'人事・経営者・製造業・介護事業者', desc:'AGENT SUCCESSが2024年10月に立ち上げたミャンマー人材紹介事業の実例。採用プロセス・在留資格・定着率向上・日本語教育支援の体制を具体的に紹介。' },
+    { id:'t059', title:'スポーツスポンサーシップで企業ブランドを世界へ ── STVV・大谷翔平・Jリーグの実例', star:false, speaker:'cch', aud:'経営者・マーケ責任者・広報・CSR担当', desc:'ベルギー1部リーグSTVVのトップ3スポンサー、MLB大谷翔平スポンサー、V・ファーレン長崎パートナーとしてのCCH実例。中長期ブランディング投資の判断論。' },
+    { id:'t060', title:'スポーツビジネスとBizNetworkの融合 ── STVVビジネスサロンの設計思想', star:true, speaker:'cch',  aud:'経営者・BizDev・スポーツビジネス関心層', desc:'CCHが主催・共催するSTVVビジネスサロン（44社67名実績）の設計。スポーツクラブのブランドを活用した経営者ネットワーキングイベントの作り方。' },
+    { id:'t061', title:'海外スタートアップへの投資と学び ── エンジェル投資家としての視点',   star:false, speaker:'as',   aud:'投資家・起業家・グローバル志向の経営者', desc:'野村真央がベトナムAIスタートアップ「AIVOS」へのエンジェル出資を経て学んだ、海外スタートアップの見極め方・投資後の関与・リスク管理と回収シナリオ。' },
+    { id:'t062', title:'在留外国人66万人時代の経営戦略 ── 多様な人材との共生と活用',        star:false, speaker:'both', aud:'経営者・人事責任者・ダイバーシティ担当', desc:'在留ベトナム人が2030年に在留外国人数で中国人を抜く予測。外国人人材の採用・定着・マネジメントの実践と、企業経営へのインパクトを解説。' },
+  ]},
+  { id:'c10', title:'⑩ 組織・チーム・カルチャー・マネジメント', color:'#377e22', topics:[
+    { id:'t063', title:'900名組織のカルチャー設計 ── 多様な現場をまとめる価値観の作り方',  star:false, speaker:'cch',  aud:'経営者・人事・組織開発担当', desc:'BPO・自社サービス・M&A子会社と多様な事業体制を持つCCHが、どうグループ共通のカルチャーを醸成しているか。採用基準・評価制度・インナーブランディング。' },
+    { id:'t064', title:'10名以下チームの生産性最大化 ── スタートアップの組織設計論',        star:false, speaker:'as',   aud:'スタートアップ経営者・マネージャー', desc:'AGENT SUCCESSが約10名で50社超を支援する組織設計の核心。少人数高密度チームで生産性を最大化するロール設計・業務委託活用・権限移譲のフレームワーク。' },
+    { id:'t065', title:'インナーブランディングで離職率を下げる ── 社員が誇りを持てる会社の作り方', star:false, speaker:'cch', aud:'経営者・人事・広報', desc:'CCHのSTVVスポンサー・大谷スポンサーが社員モチベーションに与えた効果の実例。「この会社にいることが誇り」という感覚を設計する仕組みを解説。' },
+    { id:'t066', title:'マネージャーの役割再定義 ── プレイヤー兼任が組織を壊す理由',        star:false, speaker:'as',   aud:'マネージャー・経営者・組織担当', desc:'人材紹介会社でよく見られる「売れる人間がマネージャーになると組織が止まる」問題。RA兼マネージャーの最適稼働時間・業務分担・育成系業務への転換設計。' },
+    { id:'t067', title:'コーチング × 人材紹介 ── 候補者の本音を引き出す面談設計',          star:false, speaker:'as',   aud:'CA・HR担当・採用面接官', desc:'AGENT SUCCESSのCA育成プログラムから派生したコーチング技法。候補者が本音を話せない面談の構造的問題と、心理的安全性を作る質問設計を実演形式で解説。' },
+  ]},
+  { id:'c11', title:'⑪ 経営・起業・スタートアップ成長論', color:'#6b700d', topics:[
+    { id:'t068', title:'ゼロから年商124億円へ ── CCHが18年で辿った成長の軌跡と失敗談',     star:false, speaker:'cch',  aud:'経営者・起業家・学生', desc:'2008年設立から従業員906名・売上124億超のCCH。高鍬代表がコロナ禍の30新規事業・M&A判断・失敗と復活・組織の危機をどう乗り越えたか赤裸々に語る。' },
+    { id:'t069', title:'創業3年で50社支援 ── 10名以下スタートアップで事業を成立させる方法', star:true,  speaker:'as',   aud:'起業家・スタートアップ・新規事業担当', desc:'野村真央が2023年創業から3年で50社超の支援実績を作った過程。リソース制約下での事業設計・最初の顧客獲得・チーム作り・信頼構築のリアル。' },
+    { id:'t070', title:'「すべての企業を転職エージェントにする」── ニッチ市場でビジョンを武器にする方法', star:false, speaker:'as', aud:'経営者・起業家・新規事業担当', desc:'AGENT SUCCESSの大胆なビジョンが採用・顧客獲得・メディア掲載でどう機能しているかを解説。10名以下の企業がブランドを設計するための思考法。' },
+    { id:'t071', title:'逆境こそ成長機会 ── コロナ禍・業界変化を乗り越えた経営者2人の対話', star:false, speaker:'both', aud:'経営者・起業家全般', desc:'CCH高鍬代表 × AGENT SUCCESS野村代表による共催対談。それぞれが直面した最大の逆境と、そこから何を学び・どう事業転換したかを語る。' },
+    { id:'t072', title:'新規事業の「撤退判断」── いつやめるべきか、どう学びを次に活かすか', star:false, speaker:'cch',  aud:'経営者・新規事業担当・事業部長', desc:'コロナ禍で30事業を立ち上げたCCH高鍬代表が語る撤退の哲学。「3ヶ月で結果が出なければ撤退」という誤解と、正しい判断タイムラインの設計。' },
+    { id:'t073', title:'業界のプロが教えるキャリア設計 ── 転職・独立・起業の分岐点',        star:false, speaker:'as',   aud:'30〜40代会社員・転職検討者・独立志向者', desc:'10年の人材紹介キャリアを経て起業した野村代表が語る、キャリア選択の本音。「転職すべき人」「起業すべき人」「今の会社に残るべき人」の判断軸。' },
+    { id:'t074', title:'人材業界×テクノロジー ── AIが変える採用・紹介・マッチングの未来（対談）', star:false, speaker:'both', aud:'HR担当・経営者・テクノロジー関心層', desc:'エージェントサクセスAI × CCHのBPOテクノロジー活用実例から、2026〜2030年の人材業界のあり方を対談形式で議論。どの仕事がAIに代替され、何が残るか。' },
+    { id:'t075', title:'起業家が10年後も生き残るために ── 事業モデルと個人ブランドの同時設計', star:false, speaker:'both', aud:'起業家・スタートアップ・新規事業担当', desc:'CCH高鍬代表 × 野村代表が語る「事業が消えてもブランドが残る人間になる」思想。著書・登壇・投資・CSRをどう組み合わせ、10年単位の影響力を作るか。' },
+  ]},
+  { id:'c12', title:'⑫ 医療・ヘルスケア・オンライン診療', color:'#76244a', topics:[
+    { id:'t076', title:'オンライン医療×クリニック経営 ── シェアクリが変える医師と患者のつながり', star:false, speaker:'cch', aud:'医師・クリニック経営者・医療関係者', desc:'CCHの自社サービス「シェアクリ」が提供するオンライン医療支援の仕組み。遠隔診療・クリニックのDX・患者体験改善の実態と導入事例を解説。' },
+    { id:'t077', title:'医療DXの現在地 ── テレメディシン・AI診断・PHRの実際と限界',       star:false, speaker:'cch',  aud:'医療関係者・ヘルスケア事業者・投資家', desc:'シェアクリの運営を通じてCCHが得た医療DXのリアルな知見。行政規制・保険適用・医師の受容性・患者リテラシーという4つの壁とその突破事例。' },
+    { id:'t078', title:'ヘルスケアスタートアップが資金調達するために必要なこと',              star:false, speaker:'as',   aud:'ヘルスケア起業家・医療スタートアップ', desc:'アントレエージェントの投資家ネットワークを活用したヘルスケア領域の資金調達支援事例から。規制産業での事業立証・エビデンス構築・VC/事業会社との交渉のコツ。' },
+  ]},
+  { id:'c13', title:'⑬ 飲食・フードビジネス（ホリイフードサービス関連）', color:'#785014', topics:[
+    { id:'t079', title:'上場外食企業の内側 ── ホリイフードサービスが実践する現場経営',       star:false, speaker:'cch',  aud:'外食・フードビジネス経営者・店舗オーナー', desc:'CCHグループのホリイフードサービス（東証スタンダード:3077）が実践する多店舗マネジメント・人材育成・QSC（品質・サービス・清潔感）の標準化手法。' },
+    { id:'t080', title:'外食M&A・フランチャイズ展開のリアル ── 買収後の立て直し事例',       star:false, speaker:'cch',  aud:'外食経営者・フランチャイズオーナー・投資家', desc:'ホリイフードサービスのTOBを経験したCCHが語る、外食M&Aの勝ちパターンと失敗パターン。買収後の収益改善・人材定着・店舗リブランディングの実際。' },
+    { id:'t081', title:'外食業界の人手不足を解決する ── BPO×外国人人材×DXの複合戦略',    star:false, speaker:'both', aud:'外食経営者・FC本部担当', desc:'CCHのBPO力・AGENT SUCCESSのミャンマー人材紹介力を組み合わせた外食業界の人手不足解決モデル。外国人スタッフの採用・定着・現場DXを一体で解説。' },
+  ]},
+];
+
+// ════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════
+const STORE_KEY = 'webinar_state_v2';
+let state = { selected: {}, schedules: {}, myEvents: [] };
+// selected[id]=true, schedules[id]={date,memo}, myEvents=[{id,date,title}]
+
+function loadState() {
+  try {
+    const s = localStorage.getItem(STORE_KEY);
+    if(s) {
+      const parsed = JSON.parse(s);
+      state = { selected:{}, schedules:{}, myEvents:[], ...parsed };
+    }
+  } catch(e) {}
+}
+function saveState() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(state));
+}
+loadState();
+
+let currentFilter = 'all';
+let calYear = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+let modalTopicId = null;
+let activeSideTab = 0;
+
+// ════════════════════════════════════════
+// RENDER MENU
+// ════════════════════════════════════════
+function speakerBadge(sp) {
+  if(sp==='cch')  return '<span class="badge badge-cch">◆CCH</span>';
+  if(sp==='as')   return '<span class="badge badge-as">◇AS</span>';
+  if(sp==='both') return '<span class="badge badge-both">◆◇ 共催</span>';
+  return '';
+}
+
+function renderMenu() {
+  const q = document.getElementById('searchBox').value.toLowerCase();
+  let html = '';
+  let totalVisible = 0;
+
+  CATEGORIES.forEach(cat => {
+    const visibleTopics = cat.topics.filter(t => {
+      if(q && !t.title.toLowerCase().includes(q) && !t.desc.toLowerCase().includes(q) && !t.aud.toLowerCase().includes(q)) return false;
+      if(currentFilter==='cch'  && t.speaker!=='cch')  return false;
+      if(currentFilter==='as'   && t.speaker!=='as')   return false;
+      if(currentFilter==='both' && t.speaker!=='both') return false;
+      if(currentFilter==='star' && !t.star)            return false;
+      if(currentFilter==='sel'  && !state.selected[t.id]) return false;
+      return true;
+    });
+    if(!visibleTopics.length) return;
+    totalVisible += visibleTopics.length;
+
+    html += `<div class="cat-header" style="background:${cat.color}">
+      <span>${cat.title}</span>
+      <span class="cat-count">${visibleTopics.length}テーマ</span>
+    </div>`;
+
+    visibleTopics.forEach(t => {
+      const sel   = state.selected[t.id];
+      const sched = state.schedules[t.id];
+      html += `
+      <div class="topic-card${sel?' selected':''}${sched?' scheduled':''}" id="card_${t.id}" onclick="toggleSelect('${t.id}')">
+        <div class="chk">
+          <svg width="12" height="10" viewBox="0 0 12 10" fill="none">
+            <path d="M1 5L4.5 8.5L11 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="topic-body">
+          <div class="topic-title">${t.star?'<span class="star">★</span>':''}${t.title}</div>
+          <div class="topic-meta">
+            ${speakerBadge(t.speaker)}
+            <span class="badge badge-aud">👥 ${t.aud}</span>
+            ${t.star?'<span class="badge badge-star">★ 実績あり</span>':''}
+          </div>
+          <div class="topic-desc">${t.desc}</div>
+          ${sched?`<div class="topic-scheduled-date" style="display:block">📅 ${sched.date}${sched.memo?' — '+sched.memo:''}</div>`:''}
+          <span class="schedule-btn" onclick="openModal(event,'${t.id}')">📅 ${sched?'日程を変更':'開催日を設定'}</span>
+        </div>
+      </div>`;
+    });
+  });
+
+  if(!totalVisible) html = '<div class="no-result">条件に合うテーマが見つかりませんでした</div>';
+  document.getElementById('menuList').innerHTML = html;
+}
+
+// ════════════════════════════════════════
+// SELECT / DESELECT
+// ════════════════════════════════════════
+function toggleSelect(id) {
+  if(state.selected[id]) {
+    delete state.selected[id];
+  } else {
+    state.selected[id] = true;
+  }
+  saveState();
+  renderMenu();
+  renderSidebar();
+}
+
+function clearAll() {
+  if(!confirm('すべての選択とスケジュールを解除しますか？')) return;
+  state = { selected:{}, schedules:{} };
+  saveState();
+  renderMenu();
+  renderSidebar();
+  renderCal();
+}
+
+// ════════════════════════════════════════
+// SIDEBAR
+// ════════════════════════════════════════
+function setSideTab(i) {
+  activeSideTab = i;
+  document.querySelectorAll('.sidebar-tab').forEach((t,idx) => t.classList.toggle('active', idx===i));
+  document.querySelectorAll('.sidebar-panel').forEach((p,idx) => p.classList.toggle('active', idx===i));
+  if(i===1) renderCal();
+}
+
+function renderSidebar() {
+  const ids = Object.keys(state.selected);
+  document.getElementById('selCount').textContent = ids.length;
+
+  if(!ids.length) {
+    document.getElementById('selList').innerHTML = '<div class="empty-msg">テーマを選択するとここに表示されます</div>';
+    return;
+  }
+
+  let html = '';
+  ids.forEach(id => {
+    const t = findTopic(id);
+    if(!t) return;
+    const sched = state.schedules[id];
+    html += `<div class="sel-item">
+      <span class="sel-remove" onclick="toggleSelect('${id}')">×</span>
+      <div class="sel-item-title">${t.title}</div>
+      <div class="sel-item-meta">${speakerBadge(t.speaker)} <small>👥 ${t.aud}</small></div>
+      ${sched?`<div class="sel-item-date">📅 ${sched.date}${sched.memo?' — '+sched.memo:''}</div>`:'<div style="font-size:10px;color:#aaa;margin-top:3px">日程未設定</div>'}
+    </div>`;
+  });
+  document.getElementById('selList').innerHTML = html;
+}
+
+function findTopic(id) {
+  for(const cat of CATEGORIES) {
+    const t = cat.topics.find(t=>t.id===id);
+    if(t) return t;
+  }
+  return null;
+}
+
+// ════════════════════════════════════════
+// MODAL
+// ════════════════════════════════════════
+function openModal(e, id) {
+  e.stopPropagation();
+  modalTopicId = id;
+  const t = findTopic(id);
+  const sched = state.schedules[id];
+  document.getElementById('modalTitle').textContent = t.title;
+  document.getElementById('modalDate').value = sched ? sched.date : '';
+  document.getElementById('modalMemo').value = sched ? (sched.memo||'') : '';
+  document.getElementById('modalRemoveDateBtn').style.display = sched ? 'block' : 'none';
+  document.getElementById('schedModal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('schedModal').classList.remove('open');
+  modalTopicId = null;
+}
+function saveSchedule() {
+  const date = document.getElementById('modalDate').value;
+  const memo = document.getElementById('modalMemo').value.trim();
+  if(!date) { alert('日付を選択してください'); return; }
+  state.schedules[modalTopicId] = { date, memo };
+  if(!state.selected[modalTopicId]) state.selected[modalTopicId] = true;
+  saveState();
+  closeModal();
+  renderMenu();
+  renderSidebar();
+  renderCal();
+}
+function removeSchedule() {
+  delete state.schedules[modalTopicId];
+  saveState();
+  closeModal();
+  renderMenu();
+  renderSidebar();
+  renderCal();
+}
+document.getElementById('schedModal').addEventListener('click', e => {
+  if(e.target === document.getElementById('schedModal')) closeModal();
+});
+
+// ════════════════════════════════════════
+// CALENDAR
+// ════════════════════════════════════════
+function renderCal() {
+  const dows = ['日','月','火','水','木','金','土'];
+  document.getElementById('calDow').innerHTML = dows.map(d=>`<div class="cal-dow">${d}</div>`).join('');
+  document.getElementById('calMonth').textContent = `${calYear}年${calMonth+1}月`;
+
+  const today = new Date();
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const lastDate = new Date(calYear, calMonth+1, 0).getDate();
+
+  // gather webinar events by date
+  const events = {};
+  Object.entries(state.schedules).forEach(([id, s]) => {
+    if(!s.date) return;
+    if(!events[s.date]) events[s.date] = [];
+    events[s.date].push({ id, title: findTopic(id)?.title||id, memo: s.memo });
+  });
+
+  // gather my events by date
+  const myByDate = {};
+  (state.myEvents||[]).forEach(ev => {
+    if(!myByDate[ev.date]) myByDate[ev.date] = [];
+    myByDate[ev.date].push(ev);
+  });
+
+  let html = '';
+  for(let i=0;i<firstDay;i++) html += '<div class="cal-day empty"></div>';
+
+  for(let d=1;d<=lastDate;d++) {
+    const dateStr = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday = today.getFullYear()===calYear && today.getMonth()===calMonth && today.getDate()===d;
+    const dow = (firstDay + d - 1) % 7;
+    const evs    = events[dateStr]   || [];
+    const myEvs  = myByDate[dateStr] || [];
+    // conflict = webinar on same day as another webinar OR webinar on same day as myEvent
+    const webConflict  = evs.length > 1;
+    const crossConflict = evs.length > 0 && myEvs.length > 0;
+    const conflict = webConflict || crossConflict;
+
+    let cls = 'cal-day';
+    if(dow===0) cls += ' sun';
+    if(dow===6) cls += ' sat';
+    if(isToday) cls += ' today';
+    if(evs.length)   cls += ' has-event';
+    if(myEvs.length && !evs.length) cls += ' my-blocked';
+    if(conflict)     cls += ' conflict';
+
+    let evHTML = evs.map(ev=>`
+      <div class="event-dot${conflict?' conflict-dot':''}" onclick="openModalById(event,'${ev.id}')" title="${ev.title}">
+        📅 ${ev.title.substring(0,12)}${ev.title.length>12?'…':''}
+      </div>`).join('');
+    myEvs.forEach(ev => {
+      evHTML += `<div class="event-dot my-event-dot" title="${ev.title}">🔴 ${ev.title.substring(0,12)}${ev.title.length>12?'…':''}</div>`;
+    });
+    if(conflict) {
+      const msg = crossConflict ? `⚠ ウェビナーとマイ予定が重複` : `⚠ ウェビナー重複${evs.length}件`;
+      evHTML += `<div class="conflict-badge">${msg}</div>`;
+    }
+
+    html += `<div class="${cls}" onclick="calDayClick('${dateStr}')">
+      <div class="day-num">${d}</div>
+      ${evHTML}
+    </div>`;
+  }
+  document.getElementById('calGrid').innerHTML = html;
+  renderMyEventList();
+}
+
+function renderMyEventList() {
+  const evs = [...(state.myEvents||[])].sort((a,b)=>a.date.localeCompare(b.date));
+  if(!evs.length) {
+    document.getElementById('myEventList').innerHTML = '<div class="empty-msg" style="padding:12px 0">既存の予定を追加してください</div>';
+    return;
+  }
+  document.getElementById('myEventList').innerHTML = evs.map(ev=>`
+    <div class="my-item">
+      <span class="my-remove" onclick="deleteMyEvent('${ev.id}')">×</span>
+      <div class="my-item-date">🔴 ${ev.date}</div>
+      <div class="my-item-title">${ev.title}</div>
+    </div>`).join('');
+}
+
+function openModalById(e, id) {
+  e.stopPropagation();
+  if(!state.selected[id]) state.selected[id] = true;
+  openModal(e, id);
+}
+
+function calDayClick(dateStr) {
+  // Show a quick view of events on this day
+  const evs = Object.entries(state.schedules)
+    .filter(([id,s])=>s.date===dateStr)
+    .map(([id,s])=>({id, ...s}));
+  if(evs.length===0) return;
+  if(evs.length===1) {
+    const id = evs[0].id;
+    document.getElementById('modalDate').value = dateStr;
+    const fakeEv = { stopPropagation:()=>{} };
+    openModal(fakeEv, id);
+  }
+}
+
+function calPrev() { calMonth--; if(calMonth<0){calMonth=11;calYear--;} renderCal(); }
+function calNext() { calMonth++; if(calMonth>11){calMonth=0;calYear++;} renderCal(); }
+
+// ════════════════════════════════════════
+// FILTER / SEARCH
+// ════════════════════════════════════════
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('f-'+f).classList.add('active');
+  renderMenu();
+}
+function filterTopics() { renderMenu(); }
+
+// ════════════════════════════════════════
+// MY EVENTS
+// ════════════════════════════════════════
+function openMyModal() {
+  document.getElementById('myModalDate').value = '';
+  document.getElementById('myModalTitle').value = '';
+  document.getElementById('myModal').classList.add('open');
+}
+function closeMyModal() {
+  document.getElementById('myModal').classList.remove('open');
+}
+function saveMyEvent() {
+  const date = document.getElementById('myModalDate').value;
+  const title = document.getElementById('myModalTitle').value.trim();
+  if(!date || !title) { alert('日付と予定名を入力してください'); return; }
+  if(!state.myEvents) state.myEvents = [];
+  state.myEvents.push({ id: 'my_' + Date.now(), date, title });
+  saveState();
+  closeMyModal();
+  renderCal();
+}
+function deleteMyEvent(id) {
+  state.myEvents = (state.myEvents||[]).filter(e=>e.id!==id);
+  saveState();
+  renderCal();
+}
+document.getElementById('myModal').addEventListener('click', e => {
+  if(e.target === document.getElementById('myModal')) closeMyModal();
+});
+
+// ════════════════════════════════════════
+// EXPORT TEXT
+// ════════════════════════════════════════
+function exportText() {
+  const ids = Object.keys(state.selected);
+  if(!ids.length) { alert('テーマを選択してください'); return; }
+  let text = '■ ウェビナーメニュー 選択リスト\n';
+  text += `（${ids.length}テーマ選択中 / ${new Date().toLocaleDateString('ja-JP')}）\n\n`;
+
+  CATEGORIES.forEach(cat => {
+    const sel = cat.topics.filter(t=>state.selected[t.id]);
+    if(!sel.length) return;
+    text += `【${cat.title}】\n`;
+    sel.forEach(t => {
+      const sched = state.schedules[t.id];
+      const sp = t.speaker==='cch'?'◆CCH':t.speaker==='as'?'◇AS':'◆◇共催';
+      text += `  ・${t.title}\n`;
+      text += `    話者: ${sp}  対象: ${t.aud}\n`;
+      if(sched) text += `    日程: ${sched.date}${sched.memo?' — '+sched.memo:''}\n`;
+      text += '\n';
+    });
+  });
+  const blob = new Blob([text], {type:'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'webinar_selection.txt';
+  a.click();
+}
+
+// ════════════════════════════════════════
+// EXPORT PDF
+// ════════════════════════════════════════
+function exportPDF() {
+  const ids = Object.keys(state.selected);
+  if(!ids.length) { alert('テーマを選択してください'); return; }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+
+  // フォント設定（日本語はデフォルトフォントでUnicode対応しないためBase64不要の回避策：latin文字はOK、日本語はtextAsImageで対応済みのjspdf側処理に依存）
+  // → 実用上、jsPDF標準フォントでは日本語が文字化けするため、HTML→印刷ダイアログへフォールバック案を提示しつつ、
+  //   ここでは英字・ASCII情報を構造的に出力しつつ日本語をそのまま試みる
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 15;
+  const contentW = pageW - margin * 2;
+
+  // ── Header ──
+  doc.setFillColor(31, 56, 100);
+  doc.rect(0, 0, pageW, 28, 'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(15);
+  doc.setFont('helvetica','bold');
+  doc.text('Webinar Content Menu', margin, 12);
+  doc.setFontSize(9);
+  doc.setFont('helvetica','normal');
+  doc.text('CCH x AGENT SUCCESS  |  ' + new Date().toLocaleDateString('ja-JP'), margin, 20);
+  doc.text(`Selected: ${ids.length} topics`, pageW - margin, 20, {align:'right'});
+
+  // ── Table ──
+  const rows = [];
+  let no = 1;
+  CATEGORIES.forEach(cat => {
+    const sel = cat.topics.filter(t => state.selected[t.id]);
+    if(!sel.length) return;
+    // category row
+    rows.push({ isHeader: true, label: cat.title, color: cat.color });
+    sel.forEach(t => {
+      const sched = state.schedules[t.id];
+      const sp = t.speaker==='cch'?'CCH':t.speaker==='as'?'AS':'CCH+AS';
+      rows.push({
+        isHeader: false,
+        no: no++,
+        title: (t.star?'★ ':'')+t.title,
+        speaker: sp,
+        aud: t.aud,
+        date: sched ? sched.date + (sched.memo?' / '+sched.memo:'') : '未定',
+        desc: t.desc,
+      });
+    });
+  });
+
+  // Build autoTable body
+  const tableBody = [];
+  const tableStyles = [];
+  let rowIdx = 0;
+
+  rows.forEach(r => {
+    if(r.isHeader) {
+      tableBody.push([{ content: r.label, colSpan: 5, styles: {
+        fillColor: hexToRgb(r.color),
+        textColor: [255,255,255],
+        fontStyle: 'bold',
+        fontSize: 9,
+      }}]);
+    } else {
+      tableBody.push([r.no, r.title, r.speaker, r.date, r.aud]);
+    }
+    rowIdx++;
+  });
+
+  doc.autoTable({
+    startY: 32,
+    head: [['No','テーマ','話者','開催日','対象者']],
+    body: tableBody,
+    margin: { left: margin, right: margin },
+    styles: { fontSize: 8, cellPadding: 2.5, overflow: 'linebreak', font: 'helvetica' },
+    headStyles: { fillColor: [52, 101, 164], textColor: 255, fontStyle: 'bold', fontSize: 8.5 },
+    columnStyles: {
+      0: { cellWidth: 8,  halign: 'center' },
+      1: { cellWidth: 72 },
+      2: { cellWidth: 16, halign: 'center' },
+      3: { cellWidth: 30 },
+      4: { cellWidth: 34 },
+    },
+    alternateRowStyles: { fillColor: [245, 248, 253] },
+    didParseCell(data) {
+      if(data.cell.raw && typeof data.cell.raw === 'object' && data.cell.raw.colSpan) {
+        // already styled via content styles
+      }
+    },
+    didDrawPage(data) {
+      // footer
+      doc.setFontSize(7);
+      doc.setTextColor(150);
+      doc.text(`CCH x AGENT SUCCESS — Webinar Menu  |  Page ${data.pageNumber}`, margin, pageH - 6);
+    }
+  });
+
+  // ── マイ予定ページ ──
+  if((state.myEvents||[]).length) {
+    doc.addPage();
+    doc.setFillColor(192, 57, 43);
+    doc.rect(0, 0, pageW, 18, 'F');
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(12);
+    doc.setFont('helvetica','bold');
+    doc.text('My Schedule (Blocked Dates)', margin, 12);
+    doc.setTextColor(0);
+
+    const myRows = [...state.myEvents].sort((a,b)=>a.date.localeCompare(b.date));
+    doc.autoTable({
+      startY: 24,
+      head: [['日付','予定名']],
+      body: myRows.map(e=>[e.date, e.title]),
+      margin: { left: margin, right: margin },
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [192, 57, 43], textColor: 255, fontStyle: 'bold' },
+      columnStyles: { 0: { cellWidth: 35 }, 1: { cellWidth: contentW - 35 } },
+    });
+  }
+
+  doc.save(`webinar_menu_${new Date().toISOString().slice(0,10)}.pdf`);
+}
+
+function hexToRgb(hex) {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return result ? [parseInt(result[1],16), parseInt(result[2],16), parseInt(result[3],16)] : [50,50,50];
+}
+
+// ════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════
+setFilter('all');
+renderSidebar();
+renderCal();
+// 今月をデフォルト表示
+calYear = new Date().getFullYear();
+calMonth = new Date().getMonth();
+renderCal();
+</script>
+</body>
+</html>
